@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>受発注管理システム</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Hiragino Kaku Gothic Pro','Meiryo',sans-serif; background:#f0f4f8; color:#2d3748; font-size:14px; }
+.app { display:flex; height:100vh; overflow:hidden; }
+.sidebar { width:220px; background:#1a2640; color:#e2e8f0; display:flex; flex-direction:column; flex-shrink:0; overflow-y:auto; }
+.sidebar-logo { padding:18px 16px; font-size:15px; font-weight:700; color:#fff; border-bottom:1px solid #2d3f5e; }
+.sidebar-logo span { color:#63b3ed; }
+.sidebar-section { padding:10px 16px 3px; font-size:10px; color:#718096; text-transform:uppercase; letter-spacing:1px; font-weight:600; }
+.sidebar-item { padding:9px 16px; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:13px; color:#cbd5e0; border-left:3px solid transparent; transition:all 0.15s; }
+.sidebar-item:hover { background:#2d3f5e; color:#fff; }
+.sidebar-item.active { background:#2a4a6b; color:#63b3ed; border-left-color:#63b3ed; font-weight:600; }
+.sidebar-item .icon { font-size:14px; width:18px; text-align:center; }
+.sidebar-status { padding:10px 16px; margin-top:auto; border-top:1px solid #2d3f5e; }
+.status-dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
+.status-dot.online { background:#68d391; }
+.status-dot.offline { background:#718096; }
+.status-dot.error { background:#fc8181; }
+.status-label { font-size:11px; color:#a0aec0; }
+.main { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+.topbar { background:#fff; padding:10px 20px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.topbar-title { font-size:16px; font-weight:700; color:#1a2640; white-space:nowrap; }
+.topbar-right { display:flex; align-items:center; gap:8px; }
+.topbar-badge { background:#ebf8ff; color:#2b6cb0; font-size:11px; padding:3px 10px; border-radius:20px; font-weight:600; white-space:nowrap; }
+.content { flex:1; overflow-y:auto; padding:16px 20px; }
+.card { background:#fff; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:14px; }
+.card-header { padding:12px 16px; border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.card-title { font-size:13px; font-weight:700; color:#1a2640; }
+.card-body { padding:16px; }
+.form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.form-grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+.form-group { display:flex; flex-direction:column; gap:4px; }
+.form-label { font-size:11px; font-weight:600; color:#4a5568; }
+.form-input,.form-select { padding:7px 10px; border:1px solid #cbd5e0; border-radius:7px; font-size:13px; color:#2d3748; background:#fff; outline:none; font-family:inherit; transition:border-color 0.15s; width:100%; }
+.form-input:focus,.form-select:focus { border-color:#63b3ed; box-shadow:0 0 0 3px rgba(99,179,237,0.15); }
+.form-input[readonly] { background:#f7fafc; color:#718096; }
+.btn { padding:7px 14px; border-radius:7px; border:none; cursor:pointer; font-size:12px; font-weight:600; font-family:inherit; transition:all 0.15s; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.btn:disabled { opacity:0.5; cursor:not-allowed; }
+.btn-primary { background:#3182ce; color:#fff; }
+.btn-primary:hover:not(:disabled) { background:#2b6cb0; }
+.btn-success { background:#38a169; color:#fff; }
+.btn-success:hover:not(:disabled) { background:#2f855a; }
+.btn-warning { background:#d69e2e; color:#fff; }
+.btn-warning:hover:not(:disabled) { background:#b7791f; }
+.btn-danger { background:#e53e3e; color:#fff; }
+.btn-danger:hover:not(:disabled) { background:#c53030; }
+.btn-outline { background:#fff; color:#4a5568; border:1px solid #cbd5e0; }
+.btn-outline:hover:not(:disabled) { background:#f7fafc; }
+.btn-sm { padding:4px 10px; font-size:11px; }
+.btn-group { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:12px; }
+th { background:#f7fafc; padding:8px 10px; text-align:left; font-size:11px; font-weight:700; color:#4a5568; border-bottom:2px solid #e2e8f0; white-space:nowrap; }
+td { padding:8px 10px; border-bottom:1px solid #f0f4f8; color:#2d3748; vertical-align:middle; }
+tr:hover td { background:#f7fafc; }
+tr:last-child td { border-bottom:none; }
+.badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:20px; font-size:10px; font-weight:700; }
+.badge-blue { background:#ebf8ff; color:#2b6cb0; }
+.badge-green { background:#f0fff4; color:#276749; }
+.badge-yellow { background:#fffff0; color:#744210; }
+.badge-red { background:#fff5f5; color:#822727; }
+.badge-gray { background:#f7fafc; color:#4a5568; }
+.badge-purple { background:#faf5ff; color:#553c9a; }
+.stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+.stat-card { background:#fff; border-radius:10px; border:1px solid #e2e8f0; padding:12px 14px; }
+.stat-label { font-size:10px; color:#718096; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px; }
+.stat-value { font-size:20px; font-weight:700; color:#1a2640; }
+.alert { padding:8px 12px; border-radius:7px; font-size:12px; margin-top:10px; display:flex; align-items:center; gap:6px; }
+.alert-success { background:#f0fff4; color:#276749; border:1px solid #9ae6b4; }
+.alert-info { background:#ebf8ff; color:#2b6cb0; border:1px solid #90cdf4; }
+.alert-error { background:#fff5f5; color:#822727; border:1px solid #feb2b2; }
+.amount-display { font-size:16px; font-weight:700; color:#3182ce; }
+.divider { height:1px; background:#e2e8f0; margin:10px 0; }
+.text-right { text-align:right; }
+.text-muted { color:#718096; font-size:12px; }
+.flex-between { display:flex; align-items:center; justify-content:space-between; }
+.mb-10 { margin-bottom:10px; }
+.mt-6 { margin-top:6px; }
+.notice { background:#fffbeb; border:1px solid #f6e05e; border-radius:7px; padding:8px 12px; font-size:12px; color:#744210; margin-bottom:10px; }
+.empty { text-align:center; padding:32px; color:#a0aec0; }
+.empty-icon { font-size:32px; margin-bottom:8px; }
+.empty-text { font-size:13px; }
+.setup-box { background:#f0fff4; border:2px solid #9ae6b4; border-radius:10px; padding:20px; margin-bottom:14px; }
+.setup-step { display:flex; gap:12px; margin-bottom:14px; align-items:flex-start; }
+.setup-num { background:#38a169; color:#fff; border-radius:50%; width:24px; height:24px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; flex-shrink:0; margin-top:2px; }
+.setup-content { flex:1; }
+.setup-title { font-weight:700; font-size:13px; color:#276749; margin-bottom:4px; }
+.setup-desc { font-size:12px; color:#4a5568; line-height:1.6; }
+code { background:#edf2f7; padding:1px 6px; border-radius:4px; font-family:monospace; font-size:11px; color:#c53030; }
+.conn-form { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+.loading-bar { display:flex; align-items:center; gap:8px; padding:8px 0; font-size:12px; color:#718096; }
+.spinner { width:14px; height:14px; border:2px solid #e2e8f0; border-top-color:#3182ce; border-radius:50%; animation:spin 0.7s linear infinite; flex-shrink:0; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.sql-block { background:#1a2640; color:#68d391; padding:12px 14px; border-radius:7px; font-family:monospace; font-size:11px; line-height:1.7; overflow-x:auto; margin:8px 0; white-space:pre; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">データベース設定</div>
+      <div class="topbar-right">
+        <div class="topbar-badge" id="topbar-badge">設定</div>
+        <button class="btn btn-outline btn-sm" id="sync-btn" onclick="syncAll()" style="display:none">🔄 同期</button>
+      </div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div id="global-msg" style="position:fixed;top:12px;right:16px;z-index:9999;max-width:320px"></div>
+
+<script>
+// ===== CONFIG =====
+let SB_URL = localStorage.getItem('sb_url') || '';
+let SB_KEY = localStorage.getItem('sb_key') || '';
+let DB_CONNECTED = false;
+
+// ===== STORE =====
+const store = { quotes:[], orders:[], deliveries:[], invoices:[], receipts:[], purchases:[], receives:[], payments:[] };
+let idCounters = { q:1, o:1, d:1, inv:1, rec:1, po:1, gr:1, pay:1 };
+function genId(p) { return p + String(idCounters[p]++).padStart(4,'0'); }
+const today = () => new Date().toISOString().split('T')[0];
+
+// ===== SUPABASE API =====
+async function sbFetch(table, method='GET', body=null, filter='') {
+  if (!SB_URL || !SB_KEY) throw new Error('未接続');
+  const url = `${SB_URL}/rest/v1/${table}${filter}`;
+  const headers = { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}`, 'Content-Type': 'application/json', 'Prefer': method==='POST'?'return=representation':'return=minimal' };
+  const opts = { method, headers };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  if (!res.ok) { const err = await res.text(); throw new Error(err); }
+  const txt = await res.text();
+  return txt ? JSON.parse(txt) : [];
+}
+
+async function dbLoad(table) {
+  try { store[table] = await sbFetch(table,'GET',null,'?order=created_at.desc'); }
+  catch(e) { console.warn('load err', table, e); }
+}
+
+async function dbInsert(table, row) {
+  try { await sbFetch(table,'POST', row); await dbLoad(table); return true; }
+  catch(e) { showGlobalError('保存エラー: '+e.message); return false; }
+}
+
+async function dbDelete(table, id) {
+  try { await sbFetch(table,'DELETE',null,`?id=eq.${id}`); await dbLoad(table); return true; }
+  catch(e) { showGlobalError('削除エラー: '+e.message); return false; }
+}
+
+async function dbUpdate(table, id, data) {
+  try { await sbFetch(table,'PATCH', data, `?id=eq.${id}`); await dbLoad(table); return true; }
+  catch(e) { console.warn('update err', e); return false; }
+}
+
+async function testConnection() {
+  try {
+    await sbFetch('quotes','GET',null,'?limit=1');
+    DB_CONNECTED = true;
+    updateSidebarStatus('online');
+    document.getElementById('sync-btn').style.display = '';
+    return true;
+  } catch(e) {
+    DB_CONNECTED = false;
+    updateSidebarStatus('error');
+    return false;
+  }
+}
+
+async function syncAll() {
+  const btn = document.getElementById('sync-btn');
+  btn.textContent = '⏳ 同期中...'; btn.disabled = true;
+  for (const t of Object.keys(store)) await dbLoad(t);
+  btn.textContent = '🔄 同期'; btn.disabled = false;
+  renderPage();
+  showGlobalMsg('データを最新状態に更新しました');
+}
+
+// ===== NAVIGATION =====
+const nav = [
+  { section:'販売管理', items:[
+    {id:'quotes',label:'見積登録',icon:'📝',badge:'販売管理'},
+    {id:'orders',label:'受注登録',icon:'📦',badge:'販売管理'},
+    {id:'deliveries',label:'納品登録',icon:'🚚',badge:'販売管理'},
+    {id:'invoices',label:'請求登録',icon:'🧾',badge:'販売管理'},
+    {id:'receipts',label:'入金登録',icon:'💰',badge:'販売管理'},
+    {id:'ar',label:'売掛金一覧',icon:'📊',badge:'販売管理'},
+  ]},
+  { section:'購買管理', items:[
+    {id:'purchases',label:'発注登録',icon:'🛒',badge:'購買管理'},
+    {id:'receives',label:'仕入登録',icon:'📥',badge:'購買管理'},
+    {id:'payments',label:'支払登録',icon:'💳',badge:'購買管理'},
+    {id:'ap',label:'買掛金一覧',icon:'📋',badge:'購買管理'},
+  ]},
+];
+let currentPage = 'setup';
+
+function renderSidebar() {
+  const s = document.getElementById('sidebar');
+  let html = `<div class="sidebar-logo">🏢 <span>受発注</span>管理</div>`;
+  html += `<div style="padding:6px 10px 2px"><div onclick="navigate('setup','データベース設定','設定')" class="sidebar-item${currentPage==='setup'?' active':''}"><span class="icon">⚙️</span>DB設定</div></div>`;
+  nav.forEach(sec => {
+    html += `<div class="sidebar-section">${sec.section}</div>`;
+    sec.items.forEach(item => {
+      const locked = !DB_CONNECTED;
+      html += `<div class="sidebar-item${currentPage===item.id?' active':''}" onclick="${locked?`showConnectAlert()`:`navigate('${item.id}','${item.label}','${item.badge}')`}">
+        <span class="icon">${item.icon}</span>${item.label}${locked?'<span style="margin-left:auto;font-size:9px;color:#4a5568">🔒</span>':''}</div>`;
+    });
+  });
+  const dot = DB_CONNECTED ? 'online' : 'offline';
+  html += `<div class="sidebar-status"><span class="status-dot ${dot}"></span><span class="status-label">${DB_CONNECTED?'接続中':'未接続'}</span></div>`;
+  s.innerHTML = html;
+}
+
+function updateSidebarStatus(st) {
+  const dot = document.querySelector('.status-dot');
+  const lbl = document.querySelector('.status-label');
+  if (!dot||!lbl) return;
+  dot.className = 'status-dot '+st;
+  lbl.textContent = st==='online'?'接続中':st==='error'?'エラー':'未接続';
+}
+
+function navigate(page, label, badge) {
+  if (!DB_CONNECTED && page!=='setup') { showConnectAlert(); return; }
+  currentPage = page;
+  document.getElementById('topbar-title').textContent = label;
+  document.getElementById('topbar-badge').textContent = badge;
+  renderSidebar();
+  renderPage();
+}
+
+window.showConnectAlert = function() {
+  alert('最初にデータベースを接続してください。\n「DB設定」から接続情報を入力してください。');
+};
+
+// ===== SETUP PAGE =====
+function renderSetup() {
+  const sql1 = `CREATE TABLE IF NOT EXISTS quotes (id text primary key, customer text, date text, expire text, item text, qty numeric, price numeric, tax_rate numeric, tax_amt numeric, sub_total numeric, total numeric, staff text, note text, created_at timestamptz default now());
+CREATE TABLE IF NOT EXISTS orders (id text primary key, customer text, date text, deadline text, item text, qty numeric, price numeric, tax_rate numeric, tax_amt numeric, sub_total numeric, total numeric, quote_ref text, status text, created_at timestamptz default now());
+CREATE TABLE IF NOT EXISTS deliveries (id text primary key, order_ref text, customer text, date text, address text, item text, qty numeric, staff text, note text, created_at timestamptz default now());
+CREATE TABLE IF NOT EXISTS invoices (id text primary key, customer text, date text, due text, amount numeric, method text, note text, order_ref text, status text, created_at timestamptz default now());
+CREATE TABLE IF NOT EXISTS receipts (id text primary key, customer text, date text, amount numeric, method text, note text, inv_ref text, created_at timestamptz default now());
+CREATE TABLE IF NOT EXISTS purchases (id text primary key, supplier text, date text, deadline text, item text, qty numeric, price numeric, tax_rate numeric, tax_amt numeric, sub_total numeric, total numeric, staff text, status text, created_at timestamptz default now());
+CREATE TABLE IF NOT EXISTS receives (id text primary key, supplier text, date text, item text, qty numeric, amount numeric, staff text, note text, po_ref text, created_at timestamptz default now());
+CREATE TABLE IF NOT EXISTS payments (id text primary key, supplier text, date text, amount numeric, method text, note text, gr_ref text, created_at timestamptz default now());`;
+
+  const sql2 = `ALTER TABLE quotes DISABLE ROW LEVEL SECURITY;
+ALTER TABLE orders DISABLE ROW LEVEL SECURITY;
+ALTER TABLE deliveries DISABLE ROW LEVEL SECURITY;
+ALTER TABLE invoices DISABLE ROW LEVEL SECURITY;
+ALTER TABLE receipts DISABLE ROW LEVEL SECURITY;
+ALTER TABLE purchases DISABLE ROW LEVEL SECURITY;
+ALTER TABLE receives DISABLE ROW LEVEL SECURITY;
+ALTER TABLE payments DISABLE ROW LEVEL SECURITY;`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="setup-box">
+      <div style="font-size:15px;font-weight:700;color:#276749;margin-bottom:16px">🗄️ Supabase データベース接続設定</div>
+      <div class="setup-step">
+        <div class="setup-num">1</div>
+        <div class="setup-content">
+          <div class="setup-title">Supabaseアカウントを作成（無料）</div>
+          <div class="setup-desc"><a href="https://supabase.com" target="_blank" style="color:#3182ce">supabase.com</a> にアクセスして無料アカウントを作成し、「New project」でプロジェクトを作成してください。</div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="setup-num">2</div>
+        <div class="setup-content">
+          <div class="setup-title">テーブルを作成（SQLをコピペして実行）</div>
+          <div class="setup-desc">Supabaseの「SQL Editor」を開き、以下のSQLを貼り付けて「Run」を押してください。</div>
+          <div class="sql-block" id="sql1">${sql1}</div>
+          <button class="btn btn-outline btn-sm" onclick="copyText('sql1','copy1')">📋 SQLをコピー</button>
+          <span id="copy1" style="font-size:11px;color:#38a169;margin-left:8px"></span>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="setup-num">3</div>
+        <div class="setup-content">
+          <div class="setup-title">RLS（行レベルセキュリティ）を無効化</div>
+          <div class="setup-desc">続けてSQL Editorで以下を実行してください。</div>
+          <div class="sql-block" id="sql2">${sql2}</div>
+          <button class="btn btn-outline btn-sm" onclick="copyText('sql2','copy2')">📋 SQLをコピー</button>
+          <span id="copy2" style="font-size:11px;color:#38a169;margin-left:8px"></span>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="setup-num">4</div>
+        <div class="setup-content">
+          <div class="setup-title">接続情報を入力して接続</div>
+          <div class="setup-desc">Supabaseの「Settings」→「API」にある <code>Project URL</code> と <code>anon public key</code> を入力してください。</div>
+          <div class="conn-form">
+            <div class="form-group">
+              <label class="form-label">Project URL</label>
+              <input class="form-input" id="sb-url" placeholder="https://xxxx.supabase.co" value="${SB_URL}">
+            </div>
+            <div class="form-group">
+              <label class="form-label">anon public key</label>
+              <input class="form-input" id="sb-key" placeholder="eyJhbGciOi..." value="${SB_KEY}" type="password">
+            </div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary" id="connect-btn" onclick="connectDB()">🔌 接続テスト</button>
+            ${DB_CONNECTED?'<span style="color:#38a169;font-size:12px;font-weight:600">✅ 接続済み</span>':''}
+          </div>
+          <div id="conn-result"></div>
+        </div>
+      </div>
+      ${DB_CONNECTED?'<div class="alert alert-success" style="margin-top:0">✅ データベースに接続されています。左のメニューから各機能を使用できます。</div>':''}
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">❓ よくある質問</div></div>
+      <div class="card-body">
+        <div style="font-size:12px;line-height:1.9;color:#4a5568">
+          <p><strong>Q: 無料で使えますか？</strong><br>Supabaseの無料プランで2プロジェクト・500MB・月50,000リクエストまで利用できます。小規模業務には十分です。</p>
+          <p style="margin-top:10px"><strong>Q: データはどこに保存されますか？</strong><br>Supabaseのクラウドサーバー（PostgreSQL）に保存されます。ブラウザを閉じてもデータは消えません。</p>
+          <p style="margin-top:10px"><strong>Q: 複数人で使えますか？</strong><br>同じURLとキーを共有すれば、複数人・複数端末での利用が可能です。</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+window.copyText = function(elId, msgId) {
+  const text = document.getElementById(elId).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    document.getElementById(msgId).textContent = 'コピーしました！';
+    setTimeout(() => { document.getElementById(msgId).textContent = ''; }, 2000);
+  });
+};
+
+window.connectDB = async function() {
+  const url = document.getElementById('sb-url').value.trim().replace(/\/$/,'');
+  const key = document.getElementById('sb-key').value.trim();
+  if (!url||!key) { document.getElementById('conn-result').innerHTML='<div class="alert alert-error">URLとキーを両方入力してください</div>'; return; }
+  SB_URL=url; SB_KEY=key;
+  localStorage.setItem('sb_url',url); localStorage.setItem('sb_key',key);
+  const btn=document.getElementById('connect-btn');
+  btn.disabled=true; btn.textContent='⏳ 接続中...';
+  document.getElementById('conn-result').innerHTML='<div class="loading-bar"><div class="spinner"></div>接続テスト中...</div>';
+  const ok=await testConnection();
+  btn.disabled=false; btn.textContent='🔌 接続テスト';
+  if (ok) {
+    document.getElementById('conn-result').innerHTML='<div class="alert alert-success">✅ 接続成功！データを読み込んでいます...</div>';
+    await syncAll();
+    renderSidebar();
+    setTimeout(()=>navigate('quotes','見積登録','販売管理'),600);
+  } else {
+    document.getElementById('conn-result').innerHTML='<div class="alert alert-error">❌ 接続失敗。URLとキーを確認してください。RLSが無効になっているかも確認してください。</div>';
+    renderSidebar();
+  }
+};
+
+// ===== CSV EXPORT =====
+function exportCSV(headers, rows, filename) {
+  const bom='\uFEFF';
+  const csv=bom+[headers,...rows].map(r=>r.map(c=>`"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+  a.download=filename+'_'+today()+'.csv'; a.click();
+}
+
+// ===== HELPERS =====
+function statusBadge(s) {
+  const m={'受注済':'badge-purple','納品済':'badge-green','入金済':'badge-green','発注済':'badge-blue','仕入済':'badge-purple','支払済':'badge-green','未入金':'badge-red','未払':'badge-red','一部入金':'badge-yellow','一部支払':'badge-yellow'};
+  return `<span class="badge ${m[s]||'badge-gray'}">${s}</span>`;
+}
+function fmt(n) { return Number(n||0).toLocaleString(); }
+function fmtDate(d) { return d||'-'; }
+
+let _gmTimer;
+function showGlobalMsg(msg) {
+  document.getElementById('global-msg').innerHTML=`<div class="alert alert-success">✅ ${msg}</div>`;
+  clearTimeout(_gmTimer); _gmTimer=setTimeout(()=>{document.getElementById('global-msg').innerHTML='';},3000);
+}
+function showGlobalError(msg) {
+  document.getElementById('global-msg').innerHTML=`<div class="alert alert-error">❌ ${msg}</div>`;
+  clearTimeout(_gmTimer); _gmTimer=setTimeout(()=>{document.getElementById('global-msg').innerHTML='';},4000);
+}
+function showMsg(id,msg,type) {
+  const el=document.getElementById(id); if(!el)return;
+  el.innerHTML=`<div class="alert alert-${type}">${type==='success'?'✅':'ℹ️'} ${msg}</div>`;
+  setTimeout(()=>{el.innerHTML='';},3000);
+}
+
+function calcAmounts(qId,pId,tId,sId,taId,totId) {
+  const qty=parseFloat(document.getElementById(qId)?.value)||0;
+  const price=parseFloat(document.getElementById(pId)?.value)||0;
+  const tax=parseFloat(document.getElementById(tId)?.value)||0;
+  const sub=qty*price; const taxAmt=Math.floor(sub*tax/100);
+  if(sId)document.getElementById(sId).textContent='¥'+fmt(sub);
+  if(taId)document.getElementById(taId).textContent='¥'+fmt(taxAmt);
+  if(totId)document.getElementById(totId).textContent='¥'+fmt(sub+taxAmt);
+  return {sub,taxAmt,total:sub+taxAmt};
+}
+
+window.deleteRecord = async function(table,id) {
+  if(!confirm('この件を削除しますか？'))return;
+  await dbDelete(table,id); renderPage();
+};
+
+function amtBox(subId,taId,totId) {
+  return `<div style="background:#f7fafc;border-radius:8px;padding:10px 14px;margin-bottom:10px">
+    <div class="flex-between"><span class="text-muted">小計</span><span id="${subId}">¥0</span></div>
+    <div class="flex-between mt-6"><span class="text-muted">消費税</span><span id="${taId}">¥0</span></div>
+    <div class="divider"></div>
+    <div class="flex-between"><span style="font-weight:700">合計</span><span class="amount-display" id="${totId}">¥0</span></div>
+  </div>`;
+}
+
+// ===== QUOTES =====
+function renderQuotes() {
+  const total=store.quotes.reduce((s,q)=>s+Number(q.total||0),0);
+  document.getElementById('content').innerHTML=`
+    <div class="stats-row" style="grid-template-columns:1fr 1fr">
+      <div class="stat-card"><div class="stat-label">見積件数</div><div class="stat-value">${store.quotes.length}件</div></div>
+      <div class="stat-card"><div class="stat-label">見積総額</div><div class="stat-value">¥${fmt(total)}</div></div>
+    </div>
+    <div class="card"><div class="card-header"><div class="card-title">📝 新規見積登録</div></div><div class="card-body">
+      <div class="form-grid mb-10">
+        <div class="form-group"><label class="form-label">得意先名 *</label><input class="form-input" id="q_c" placeholder="株式会社○○"></div>
+        <div class="form-group"><label class="form-label">見積日</label><input type="date" class="form-input" id="q_d" value="${today()}"></div>
+        <div class="form-group"><label class="form-label">有効期限</label><input type="date" class="form-input" id="q_e"></div>
+        <div class="form-group"><label class="form-label">担当者</label><input class="form-input" id="q_s" placeholder="担当者名"></div>
+      </div>
+      <div class="form-grid-3 mb-10">
+        <div class="form-group"><label class="form-label">品目名</label><input class="form-input" id="q_i" placeholder="商品名"></div>
+        <div class="form-group"><label class="form-label">数量</label><input type="number" class="form-input" id="q_q" placeholder="1" oninput="calcAmounts('q_q','q_p','q_t','q_sub','q_ta','q_tot')"></div>
+        <div class="form-group"><label class="form-label">単価（税抜）</label><input type="number" class="form-input" id="q_p" placeholder="0" oninput="calcAmounts('q_q','q_p','q_t','q_sub','q_ta','q_tot')"></div>
+      </div>
+      <div class="form-grid mb-10" style="grid-template-columns:140px 1fr">
+        <div class="form-group"><label class="form-label">税率</label><select class="form-select" id="q_t" onchange="calcAmounts('q_q','q_p','q_t','q_sub','q_ta','q_tot')"><option value="10">10%</option><option value="8">8%（軽減）</option><option value="0">非課税</option></select></div>
+        <div class="form-group"><label class="form-label">備考</label><input class="form-input" id="q_n" placeholder="備考"></div>
+      </div>
+      ${amtBox('q_sub','q_ta','q_tot')}
+      <div class="btn-group"><button class="btn btn-primary" onclick="saveQuote()">💾 保存</button><button class="btn btn-outline" onclick="renderPage()">🔄 クリア</button></div>
+      <div id="q_msg"></div>
+    </div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 見積一覧（${store.quotes.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['見積番号','得意先','見積日','有効期限','品目','数量','単価','税率','税額','合計','担当者','備考'],store.quotes.map(q=>[q.id,q.customer,q.date,q.expire,q.item,q.qty,q.price,q.tax_rate+'%',q.tax_amt,q.total,q.staff,q.note]),'見積一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${store.quotes.length===0?'<div class="empty"><div class="empty-icon">📝</div><div class="empty-text">見積データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>見積番号</th><th>得意先</th><th>見積日</th><th>有効期限</th><th>品目</th><th>合計金額</th><th>担当者</th><th>操作</th></tr></thead>
+      <tbody>${store.quotes.map(q=>`<tr><td><span style="font-family:monospace;color:#3182ce;font-size:11px">${q.id}</span></td><td><strong>${q.customer}</strong></td><td>${fmtDate(q.date)}</td><td>${fmtDate(q.expire)}</td><td>${q.item}</td><td class="text-right"><strong>¥${fmt(q.total)}</strong></td><td>${q.staff||'-'}</td><td><button class="btn btn-danger btn-sm" onclick="deleteRecord('quotes','${q.id}')">削除</button></td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+window.saveQuote=async function(){
+  const c=document.getElementById('q_c').value.trim(); if(!c){showMsg('q_msg','得意先名を入力してください','info');return;}
+  const qty=parseFloat(document.getElementById('q_q').value)||0,price=parseFloat(document.getElementById('q_p').value)||0,tax=parseFloat(document.getElementById('q_t').value)||0;
+  const sub=qty*price,taxAmt=Math.floor(sub*tax/100);
+  const btn=document.querySelector('[onclick="saveQuote()"]'); btn.disabled=true;btn.textContent='保存中...';
+  const ok=await dbInsert('quotes',{id:genId('q'),customer:c,date:document.getElementById('q_d').value,expire:document.getElementById('q_e').value,item:document.getElementById('q_i').value||'未記入',qty,price,tax_rate:tax,tax_amt:taxAmt,sub_total:sub,total:sub+taxAmt,staff:document.getElementById('q_s').value,note:document.getElementById('q_n').value});
+  btn.disabled=false;btn.textContent='💾 保存';
+  if(ok){showMsg('q_msg','見積を保存しました','success');setTimeout(renderPage,200);}
+};
+
+// ===== ORDERS =====
+function renderOrders() {
+  document.getElementById('content').innerHTML=`
+    <div class="notice">💡 見積番号を選択すると得意先・品目・金額が自動入力されます</div>
+    <div class="card"><div class="card-header"><div class="card-title">📦 受注登録</div></div><div class="card-body">
+      <div class="form-grid mb-10">
+        <div class="form-group"><label class="form-label">参照見積</label><select class="form-select" id="o_qr" onchange="fillOrderFromQuote()"><option value="">（新規）</option>${store.quotes.map(q=>`<option value="${q.id}">${q.id} - ${q.customer}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">受注日</label><input type="date" class="form-input" id="o_d" value="${today()}"></div>
+        <div class="form-group"><label class="form-label">得意先名 *</label><input class="form-input" id="o_c" placeholder="得意先名"></div>
+        <div class="form-group"><label class="form-label">納期</label><input type="date" class="form-input" id="o_dl"></div>
+        <div class="form-group"><label class="form-label">品目名</label><input class="form-input" id="o_i" placeholder="商品名"></div>
+        <div class="form-group"><label class="form-label">数量</label><input type="number" class="form-input" id="o_q" oninput="calcAmounts('o_q','o_p','o_t','o_sub','o_ta','o_tot')"></div>
+        <div class="form-group"><label class="form-label">単価（税抜）</label><input type="number" class="form-input" id="o_p" oninput="calcAmounts('o_q','o_p','o_t','o_sub','o_ta','o_tot')"></div>
+        <div class="form-group"><label class="form-label">税率</label><select class="form-select" id="o_t" onchange="calcAmounts('o_q','o_p','o_t','o_sub','o_ta','o_tot')"><option value="10">10%</option><option value="8">8%</option><option value="0">非課税</option></select></div>
+      </div>
+      ${amtBox('o_sub','o_ta','o_tot')}
+      <div class="btn-group"><button class="btn btn-primary" onclick="saveOrder()">💾 保存</button><button class="btn btn-outline" onclick="renderPage()">🔄 クリア</button></div>
+      <div id="o_msg"></div>
+    </div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 受注一覧（${store.orders.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['受注番号','得意先','受注日','納期','品目','数量','単価','税率','合計','状態'],store.orders.map(o=>[o.id,o.customer,o.date,o.deadline,o.item,o.qty,o.price,o.tax_rate+'%',o.total,o.status]),'受注一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${store.orders.length===0?'<div class="empty"><div class="empty-icon">📦</div><div class="empty-text">受注データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>受注番号</th><th>得意先</th><th>受注日</th><th>納期</th><th>品目</th><th>合計</th><th>状態</th><th>操作</th></tr></thead>
+      <tbody>${store.orders.map(o=>`<tr><td><span style="font-family:monospace;color:#3182ce;font-size:11px">${o.id}</span></td><td><strong>${o.customer}</strong></td><td>${fmtDate(o.date)}</td><td>${fmtDate(o.deadline)}</td><td>${o.item}</td><td class="text-right"><strong>¥${fmt(o.total)}</strong></td><td>${statusBadge(o.status)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteRecord('orders','${o.id}')">削除</button></td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+window.fillOrderFromQuote=function(){const q=store.quotes.find(q=>q.id===document.getElementById('o_qr').value);if(!q)return;document.getElementById('o_c').value=q.customer;document.getElementById('o_i').value=q.item;document.getElementById('o_q').value=q.qty;document.getElementById('o_p').value=q.price;document.getElementById('o_t').value=q.tax_rate;calcAmounts('o_q','o_p','o_t','o_sub','o_ta','o_tot');};
+window.saveOrder=async function(){
+  const c=document.getElementById('o_c').value.trim();if(!c){showMsg('o_msg','得意先名を入力してください','info');return;}
+  const qty=parseFloat(document.getElementById('o_q').value)||0,price=parseFloat(document.getElementById('o_p').value)||0,tax=parseFloat(document.getElementById('o_t').value)||0;
+  const sub=qty*price,taxAmt=Math.floor(sub*tax/100);
+  const btn=document.querySelector('[onclick="saveOrder()"]');btn.disabled=true;btn.textContent='保存中...';
+  const ok=await dbInsert('orders',{id:genId('o'),customer:c,date:document.getElementById('o_d').value,deadline:document.getElementById('o_dl').value,item:document.getElementById('o_i').value||'未記入',qty,price,tax_rate:tax,tax_amt:taxAmt,sub_total:sub,total:sub+taxAmt,quote_ref:document.getElementById('o_qr').value,status:'受注済'});
+  btn.disabled=false;btn.textContent='💾 保存';if(ok){showMsg('o_msg','受注を保存しました','success');setTimeout(renderPage,200);}
+};
+
+// ===== DELIVERIES =====
+function renderDeliveries() {
+  document.getElementById('content').innerHTML=`
+    <div class="card"><div class="card-header"><div class="card-title">🚚 納品登録</div></div><div class="card-body">
+      <div class="form-grid mb-10">
+        <div class="form-group"><label class="form-label">対象受注</label><select class="form-select" id="d_or" onchange="fillDelivFromOrder()"><option value="">（選択）</option>${store.orders.map(o=>`<option value="${o.id}">${o.id} - ${o.customer}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">納品日 *</label><input type="date" class="form-input" id="d_d" value="${today()}"></div>
+        <div class="form-group"><label class="form-label">得意先名 *</label><input class="form-input" id="d_c"></div>
+        <div class="form-group"><label class="form-label">納品先住所</label><input class="form-input" id="d_a" placeholder="住所"></div>
+        <div class="form-group"><label class="form-label">品目名</label><input class="form-input" id="d_i"></div>
+        <div class="form-group"><label class="form-label">数量</label><input type="number" class="form-input" id="d_q"></div>
+        <div class="form-group"><label class="form-label">担当者</label><input class="form-input" id="d_s"></div>
+        <div class="form-group"><label class="form-label">備考</label><input class="form-input" id="d_n"></div>
+      </div>
+      <div class="btn-group"><button class="btn btn-success" onclick="saveDelivery()">🚚 登録</button><button class="btn btn-outline" onclick="renderPage()">🔄 クリア</button></div>
+      <div id="d_msg"></div>
+    </div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 納品一覧（${store.deliveries.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['納品番号','受注番号','得意先','納品日','納品先','品目','数量','担当者','備考'],store.deliveries.map(d=>[d.id,d.order_ref,d.customer,d.date,d.address,d.item,d.qty,d.staff,d.note]),'納品一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${store.deliveries.length===0?'<div class="empty"><div class="empty-icon">🚚</div><div class="empty-text">納品データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>納品番号</th><th>受注番号</th><th>得意先</th><th>納品日</th><th>品目</th><th>数量</th><th>担当者</th><th>操作</th></tr></thead>
+      <tbody>${store.deliveries.map(d=>`<tr><td><span style="font-family:monospace;color:#38a169;font-size:11px">${d.id}</span></td><td style="font-size:11px">${d.order_ref||'-'}</td><td><strong>${d.customer}</strong></td><td>${fmtDate(d.date)}</td><td>${d.item}</td><td>${d.qty}</td><td>${d.staff||'-'}</td><td><button class="btn btn-danger btn-sm" onclick="deleteRecord('deliveries','${d.id}')">削除</button></td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+window.fillDelivFromOrder=function(){const o=store.orders.find(o=>o.id===document.getElementById('d_or').value);if(!o)return;document.getElementById('d_c').value=o.customer;document.getElementById('d_i').value=o.item;document.getElementById('d_q').value=o.qty;};
+window.saveDelivery=async function(){
+  const c=document.getElementById('d_c').value.trim();if(!c){showMsg('d_msg','得意先名を入力してください','info');return;}
+  const oref=document.getElementById('d_or').value;
+  const btn=document.querySelector('[onclick="saveDelivery()"]');btn.disabled=true;btn.textContent='登録中...';
+  const ok=await dbInsert('deliveries',{id:genId('d'),order_ref:oref,customer:c,date:document.getElementById('d_d').value,address:document.getElementById('d_a').value,item:document.getElementById('d_i').value||'未記入',qty:document.getElementById('d_q').value||0,staff:document.getElementById('d_s').value,note:document.getElementById('d_n').value});
+  if(ok&&oref)await dbUpdate('orders',oref,{status:'納品済'});
+  btn.disabled=false;btn.textContent='🚚 登録';if(ok){showMsg('d_msg','納品を登録しました','success');setTimeout(renderPage,200);}
+};
+
+// ===== INVOICES =====
+function renderInvoices() {
+  document.getElementById('content').innerHTML=`
+    <div class="card"><div class="card-header"><div class="card-title">🧾 請求登録</div></div><div class="card-body">
+      <div class="form-grid mb-10">
+        <div class="form-group"><label class="form-label">対象受注</label><select class="form-select" id="inv_or" onchange="fillInvFromOrder()"><option value="">（選択）</option>${store.orders.map(o=>`<option value="${o.id}">${o.id} - ${o.customer} ¥${fmt(o.total)}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">請求日 *</label><input type="date" class="form-input" id="inv_d" value="${today()}"></div>
+        <div class="form-group"><label class="form-label">得意先名 *</label><input class="form-input" id="inv_c"></div>
+        <div class="form-group"><label class="form-label">支払期限</label><input type="date" class="form-input" id="inv_du"></div>
+        <div class="form-group"><label class="form-label">請求金額（税込）</label><input type="number" class="form-input" id="inv_a" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">支払方法</label><select class="form-select" id="inv_m"><option>銀行振込</option><option>現金</option><option>クレジット</option><option>小切手</option></select></div>
+        <div class="form-group" style="grid-column:1/-1"><label class="form-label">備考</label><input class="form-input" id="inv_n" placeholder="振込先等"></div>
+      </div>
+      <div class="btn-group"><button class="btn btn-primary" onclick="saveInvoice()">🧾 登録</button><button class="btn btn-outline" onclick="renderPage()">🔄 クリア</button></div>
+      <div id="inv_msg"></div>
+    </div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 請求一覧（${store.invoices.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['請求番号','得意先','請求日','支払期限','請求金額','支払方法','状態','備考'],store.invoices.map(i=>[i.id,i.customer,i.date,i.due,i.amount,i.method,i.status,i.note]),'請求一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${store.invoices.length===0?'<div class="empty"><div class="empty-icon">🧾</div><div class="empty-text">請求データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>請求番号</th><th>得意先</th><th>請求日</th><th>支払期限</th><th>請求金額</th><th>状態</th><th>操作</th></tr></thead>
+      <tbody>${store.invoices.map(i=>`<tr><td><span style="font-family:monospace;color:#d69e2e;font-size:11px">${i.id}</span></td><td><strong>${i.customer}</strong></td><td>${fmtDate(i.date)}</td><td>${fmtDate(i.due)}</td><td class="text-right"><strong>¥${fmt(i.amount)}</strong></td><td>${statusBadge(i.status)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteRecord('invoices','${i.id}')">削除</button></td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+window.fillInvFromOrder=function(){const o=store.orders.find(o=>o.id===document.getElementById('inv_or').value);if(!o)return;document.getElementById('inv_c').value=o.customer;document.getElementById('inv_a').value=o.total;};
+window.saveInvoice=async function(){
+  const c=document.getElementById('inv_c').value.trim();if(!c){showMsg('inv_msg','得意先名を入力してください','info');return;}
+  const btn=document.querySelector('[onclick="saveInvoice()"]');btn.disabled=true;btn.textContent='登録中...';
+  const ok=await dbInsert('invoices',{id:genId('inv'),customer:c,date:document.getElementById('inv_d').value,due:document.getElementById('inv_du').value,amount:parseFloat(document.getElementById('inv_a').value)||0,method:document.getElementById('inv_m').value,note:document.getElementById('inv_n').value,order_ref:document.getElementById('inv_or').value,status:'未入金'});
+  btn.disabled=false;btn.textContent='🧾 登録';if(ok){showMsg('inv_msg','請求を登録しました','success');setTimeout(renderPage,200);}
+};
+
+// ===== RECEIPTS =====
+function renderReceipts() {
+  document.getElementById('content').innerHTML=`
+    <div class="card"><div class="card-header"><div class="card-title">💰 入金登録</div></div><div class="card-body">
+      <div class="form-grid mb-10">
+        <div class="form-group"><label class="form-label">対象請求</label><select class="form-select" id="rec_ir" onchange="fillRecFromInv()"><option value="">（選択）</option>${store.invoices.map(i=>`<option value="${i.id}">${i.id} - ${i.customer} ¥${fmt(i.amount)}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">入金日 *</label><input type="date" class="form-input" id="rec_d" value="${today()}"></div>
+        <div class="form-group"><label class="form-label">得意先名 *</label><input class="form-input" id="rec_c"></div>
+        <div class="form-group"><label class="form-label">入金金額</label><input type="number" class="form-input" id="rec_a" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">入金方法</label><select class="form-select" id="rec_m"><option>銀行振込</option><option>現金</option><option>クレジット</option></select></div>
+        <div class="form-group"><label class="form-label">備考</label><input class="form-input" id="rec_n"></div>
+      </div>
+      <div class="btn-group"><button class="btn btn-success" onclick="saveReceipt()">💰 登録</button><button class="btn btn-outline" onclick="renderPage()">🔄 クリア</button></div>
+      <div id="rec_msg"></div>
+    </div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 入金一覧（${store.receipts.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['入金番号','請求番号','得意先','入金日','入金金額','方法','備考'],store.receipts.map(r=>[r.id,r.inv_ref,r.customer,r.date,r.amount,r.method,r.note]),'入金一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${store.receipts.length===0?'<div class="empty"><div class="empty-icon">💰</div><div class="empty-text">入金データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>入金番号</th><th>請求番号</th><th>得意先</th><th>入金日</th><th>入金金額</th><th>方法</th><th>操作</th></tr></thead>
+      <tbody>${store.receipts.map(r=>`<tr><td><span style="font-family:monospace;color:#38a169;font-size:11px">${r.id}</span></td><td style="font-size:11px">${r.inv_ref||'-'}</td><td><strong>${r.customer}</strong></td><td>${fmtDate(r.date)}</td><td class="text-right"><strong>¥${fmt(r.amount)}</strong></td><td>${r.method}</td><td><button class="btn btn-danger btn-sm" onclick="deleteRecord('receipts','${r.id}')">削除</button></td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+window.fillRecFromInv=function(){const i=store.invoices.find(i=>i.id===document.getElementById('rec_ir').value);if(!i)return;document.getElementById('rec_c').value=i.customer;document.getElementById('rec_a').value=i.amount;};
+window.saveReceipt=async function(){
+  const c=document.getElementById('rec_c').value.trim();if(!c){showMsg('rec_msg','得意先名を入力してください','info');return;}
+  const iref=document.getElementById('rec_ir').value;
+  const btn=document.querySelector('[onclick="saveReceipt()"]');btn.disabled=true;btn.textContent='登録中...';
+  const ok=await dbInsert('receipts',{id:genId('rec'),customer:c,date:document.getElementById('rec_d').value,amount:parseFloat(document.getElementById('rec_a').value)||0,method:document.getElementById('rec_m').value,note:document.getElementById('rec_n').value,inv_ref:iref});
+  if(ok&&iref)await dbUpdate('invoices',iref,{status:'入金済'});
+  btn.disabled=false;btn.textContent='💰 登録';if(ok){showMsg('rec_msg','入金を登録しました','success');setTimeout(renderPage,200);}
+};
+
+// ===== AR =====
+function renderAR() {
+  const list=store.invoices.map(i=>{const paid=store.receipts.filter(r=>r.inv_ref===i.id).reduce((s,r)=>s+Number(r.amount),0);const bal=i.amount-paid;return{...i,paid,bal,s2:bal<=0?'入金済':paid>0?'一部入金':'未入金'};});
+  window._arList=list;
+  const tI=list.reduce((s,r)=>s+Number(r.amount),0),tP=list.reduce((s,r)=>s+r.paid,0),tB=list.reduce((s,r)=>s+r.bal,0);
+  document.getElementById('content').innerHTML=`
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">請求総額</div><div class="stat-value">¥${fmt(tI)}</div></div>
+      <div class="stat-card"><div class="stat-label">入金済</div><div class="stat-value" style="color:#38a169">¥${fmt(tP)}</div></div>
+      <div class="stat-card"><div class="stat-label">未収残高</div><div class="stat-value" style="color:#e53e3e">¥${fmt(tB)}</div></div>
+      <div class="stat-card"><div class="stat-label">未回収</div><div class="stat-value">${list.filter(r=>r.bal>0).length}件</div></div>
+    </div>
+    <div class="card"><div class="card-header"><div class="card-title">📊 売掛金一覧（${list.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['請求番号','得意先','請求日','支払期限','請求金額','入金済','未収残高','状態'],(window._arList||[]).map(r=>[r.id,r.customer,r.date,r.due,r.amount,r.paid,r.bal,r.s2]),'売掛金一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${list.length===0?'<div class="empty"><div class="empty-icon">📊</div><div class="empty-text">請求データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>請求番号</th><th>得意先</th><th>請求日</th><th>支払期限</th><th>請求金額</th><th>入金済</th><th>未収残高</th><th>状態</th></tr></thead>
+      <tbody>${list.map(r=>`<tr><td style="font-family:monospace;font-size:11px">${r.id}</td><td><strong>${r.customer}</strong></td><td>${fmtDate(r.date)}</td><td>${fmtDate(r.due)}</td><td class="text-right">¥${fmt(r.amount)}</td><td class="text-right" style="color:#38a169">¥${fmt(r.paid)}</td><td class="text-right" style="color:${r.bal>0?'#e53e3e':'#38a169'};font-weight:700">¥${fmt(r.bal)}</td><td>${statusBadge(r.s2)}</td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+
+// ===== PURCHASES =====
+function renderPurchases() {
+  document.getElementById('content').innerHTML=`
+    <div class="card"><div class="card-header"><div class="card-title">🛒 発注登録</div></div><div class="card-body">
+      <div class="form-grid mb-10">
+        <div class="form-group"><label class="form-label">仕入先名 *</label><input class="form-input" id="po_s" placeholder="仕入先名"></div>
+        <div class="form-group"><label class="form-label">発注日</label><input type="date" class="form-input" id="po_d" value="${today()}"></div>
+        <div class="form-group"><label class="form-label">希望納期</label><input type="date" class="form-input" id="po_dl"></div>
+        <div class="form-group"><label class="form-label">担当者</label><input class="form-input" id="po_st"></div>
+        <div class="form-group"><label class="form-label">品目名</label><input class="form-input" id="po_i" placeholder="商品・部品名"></div>
+        <div class="form-group"><label class="form-label">数量</label><input type="number" class="form-input" id="po_q" oninput="calcAmounts('po_q','po_p','po_t','po_sub','po_ta','po_tot')"></div>
+        <div class="form-group"><label class="form-label">単価（税抜）</label><input type="number" class="form-input" id="po_p" oninput="calcAmounts('po_q','po_p','po_t','po_sub','po_ta','po_tot')"></div>
+        <div class="form-group"><label class="form-label">税率</label><select class="form-select" id="po_t" onchange="calcAmounts('po_q','po_p','po_t','po_sub','po_ta','po_tot')"><option value="10">10%</option><option value="8">8%</option><option value="0">非課税</option></select></div>
+      </div>
+      ${amtBox('po_sub','po_ta','po_tot')}
+      <div class="btn-group"><button class="btn btn-primary" onclick="savePurchase()">🛒 登録</button><button class="btn btn-outline" onclick="renderPage()">🔄 クリア</button></div>
+      <div id="po_msg"></div>
+    </div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 発注一覧（${store.purchases.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['発注番号','仕入先','発注日','希望納期','品目','数量','単価','税率','発注金額','状態'],store.purchases.map(p=>[p.id,p.supplier,p.date,p.deadline,p.item,p.qty,p.price,p.tax_rate+'%',p.total,p.status]),'発注一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${store.purchases.length===0?'<div class="empty"><div class="empty-icon">🛒</div><div class="empty-text">発注データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>発注番号</th><th>仕入先</th><th>発注日</th><th>希望納期</th><th>品目</th><th>発注金額</th><th>状態</th><th>操作</th></tr></thead>
+      <tbody>${store.purchases.map(p=>`<tr><td><span style="font-family:monospace;color:#805ad5;font-size:11px">${p.id}</span></td><td><strong>${p.supplier}</strong></td><td>${fmtDate(p.date)}</td><td>${fmtDate(p.deadline)}</td><td>${p.item}</td><td class="text-right"><strong>¥${fmt(p.total)}</strong></td><td>${statusBadge(p.status)}</td><td><button class="btn btn-danger btn-sm" onclick="deleteRecord('purchases','${p.id}')">削除</button></td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+window.savePurchase=async function(){
+  const s=document.getElementById('po_s').value.trim();if(!s){showMsg('po_msg','仕入先名を入力してください','info');return;}
+  const qty=parseFloat(document.getElementById('po_q').value)||0,price=parseFloat(document.getElementById('po_p').value)||0,tax=parseFloat(document.getElementById('po_t').value)||0;
+  const sub=qty*price,taxAmt=Math.floor(sub*tax/100);
+  const btn=document.querySelector('[onclick="savePurchase()"]');btn.disabled=true;btn.textContent='登録中...';
+  const ok=await dbInsert('purchases',{id:genId('po'),supplier:s,date:document.getElementById('po_d').value,deadline:document.getElementById('po_dl').value,item:document.getElementById('po_i').value||'未記入',qty,price,tax_rate:tax,tax_amt:taxAmt,sub_total:sub,total:sub+taxAmt,staff:document.getElementById('po_st').value,status:'発注済'});
+  btn.disabled=false;btn.textContent='🛒 登録';if(ok){showMsg('po_msg','発注を登録しました','success');setTimeout(renderPage,200);}
+};
+
+// ===== RECEIVES =====
+function renderReceives() {
+  document.getElementById('content').innerHTML=`
+    <div class="card"><div class="card-header"><div class="card-title">📥 仕入登録</div></div><div class="card-body">
+      <div class="form-grid mb-10">
+        <div class="form-group"><label class="form-label">対象発注</label><select class="form-select" id="gr_pr" onchange="fillGRFromPO()"><option value="">（選択）</option>${store.purchases.map(p=>`<option value="${p.id}">${p.id} - ${p.supplier}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">仕入日 *</label><input type="date" class="form-input" id="gr_d" value="${today()}"></div>
+        <div class="form-group"><label class="form-label">仕入先名 *</label><input class="form-input" id="gr_s"></div>
+        <div class="form-group"><label class="form-label">品目名</label><input class="form-input" id="gr_i"></div>
+        <div class="form-group"><label class="form-label">受入数量</label><input type="number" class="form-input" id="gr_q"></div>
+        <div class="form-group"><label class="form-label">仕入金額（税込）</label><input type="number" class="form-input" id="gr_a"></div>
+        <div class="form-group"><label class="form-label">担当者</label><input class="form-input" id="gr_st"></div>
+        <div class="form-group"><label class="form-label">備考</label><input class="form-input" id="gr_n"></div>
+      </div>
+      <div class="btn-group"><button class="btn btn-success" onclick="saveReceive()">📥 登録</button><button class="btn btn-outline" onclick="renderPage()">🔄 クリア</button></div>
+      <div id="gr_msg"></div>
+    </div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 仕入一覧（${store.receives.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['仕入番号','発注番号','仕入先','仕入日','品目','数量','仕入金額','担当者','備考'],store.receives.map(r=>[r.id,r.po_ref,r.supplier,r.date,r.item,r.qty,r.amount,r.staff,r.note]),'仕入一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${store.receives.length===0?'<div class="empty"><div class="empty-icon">📥</div><div class="empty-text">仕入データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>仕入番号</th><th>発注番号</th><th>仕入先</th><th>仕入日</th><th>品目</th><th>数量</th><th>仕入金額</th><th>操作</th></tr></thead>
+      <tbody>${store.receives.map(r=>`<tr><td><span style="font-family:monospace;color:#805ad5;font-size:11px">${r.id}</span></td><td style="font-size:11px">${r.po_ref||'-'}</td><td><strong>${r.supplier}</strong></td><td>${fmtDate(r.date)}</td><td>${r.item}</td><td>${r.qty}</td><td class="text-right"><strong>¥${fmt(r.amount)}</strong></td><td><button class="btn btn-danger btn-sm" onclick="deleteRecord('receives','${r.id}')">削除</button></td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+window.fillGRFromPO=function(){const p=store.purchases.find(p=>p.id===document.getElementById('gr_pr').value);if(!p)return;document.getElementById('gr_s').value=p.supplier;document.getElementById('gr_i').value=p.item;document.getElementById('gr_q').value=p.qty;document.getElementById('gr_a').value=p.total;};
+window.saveReceive=async function(){
+  const s=document.getElementById('gr_s').value.trim();if(!s){showMsg('gr_msg','仕入先名を入力してください','info');return;}
+  const pref=document.getElementById('gr_pr').value;
+  const btn=document.querySelector('[onclick="saveReceive()"]');btn.disabled=true;btn.textContent='登録中...';
+  const ok=await dbInsert('receives',{id:genId('gr'),supplier:s,date:document.getElementById('gr_d').value,item:document.getElementById('gr_i').value||'未記入',qty:document.getElementById('gr_q').value||0,amount:parseFloat(document.getElementById('gr_a').value)||0,staff:document.getElementById('gr_st').value,note:document.getElementById('gr_n').value,po_ref:pref});
+  if(ok&&pref)await dbUpdate('purchases',pref,{status:'仕入済'});
+  btn.disabled=false;btn.textContent='📥 登録';if(ok){showMsg('gr_msg','仕入を登録しました','success');setTimeout(renderPage,200);}
+};
+
+// ===== PAYMENTS =====
+function renderPayments() {
+  document.getElementById('content').innerHTML=`
+    <div class="card"><div class="card-header"><div class="card-title">💳 支払登録</div></div><div class="card-body">
+      <div class="form-grid mb-10">
+        <div class="form-group"><label class="form-label">対象仕入</label><select class="form-select" id="pay_gr" onchange="fillPayFromGR()"><option value="">（選択）</option>${store.receives.map(r=>`<option value="${r.id}">${r.id} - ${r.supplier} ¥${fmt(r.amount)}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">支払日 *</label><input type="date" class="form-input" id="pay_d" value="${today()}"></div>
+        <div class="form-group"><label class="form-label">仕入先名 *</label><input class="form-input" id="pay_s"></div>
+        <div class="form-group"><label class="form-label">支払金額</label><input type="number" class="form-input" id="pay_a" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">支払方法</label><select class="form-select" id="pay_m"><option>銀行振込</option><option>現金</option><option>手形</option><option>クレジット</option></select></div>
+        <div class="form-group"><label class="form-label">備考</label><input class="form-input" id="pay_n"></div>
+      </div>
+      <div class="btn-group"><button class="btn btn-warning" onclick="savePayment()">💳 登録</button><button class="btn btn-outline" onclick="renderPage()">🔄 クリア</button></div>
+      <div id="pay_msg"></div>
+    </div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 支払一覧（${store.payments.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['支払番号','仕入番号','仕入先','支払日','支払金額','方法','備考'],store.payments.map(p=>[p.id,p.gr_ref,p.supplier,p.date,p.amount,p.method,p.note]),'支払一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${store.payments.length===0?'<div class="empty"><div class="empty-icon">💳</div><div class="empty-text">支払データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>支払番号</th><th>仕入番号</th><th>仕入先</th><th>支払日</th><th>支払金額</th><th>方法</th><th>操作</th></tr></thead>
+      <tbody>${store.payments.map(p=>`<tr><td><span style="font-family:monospace;color:#d69e2e;font-size:11px">${p.id}</span></td><td style="font-size:11px">${p.gr_ref||'-'}</td><td><strong>${p.supplier}</strong></td><td>${fmtDate(p.date)}</td><td class="text-right"><strong>¥${fmt(p.amount)}</strong></td><td>${p.method}</td><td><button class="btn btn-danger btn-sm" onclick="deleteRecord('payments','${p.id}')">削除</button></td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+window.fillPayFromGR=function(){const g=store.receives.find(r=>r.id===document.getElementById('pay_gr').value);if(!g)return;document.getElementById('pay_s').value=g.supplier;document.getElementById('pay_a').value=g.amount;};
+window.savePayment=async function(){
+  const s=document.getElementById('pay_s').value.trim();if(!s){showMsg('pay_msg','仕入先名を入力してください','info');return;}
+  const btn=document.querySelector('[onclick="savePayment()"]');btn.disabled=true;btn.textContent='登録中...';
+  const ok=await dbInsert('payments',{id:genId('pay'),supplier:s,date:document.getElementById('pay_d').value,amount:parseFloat(document.getElementById('pay_a').value)||0,method:document.getElementById('pay_m').value,note:document.getElementById('pay_n').value,gr_ref:document.getElementById('pay_gr').value});
+  btn.disabled=false;btn.textContent='💳 登録';if(ok){showMsg('pay_msg','支払を登録しました','success');setTimeout(renderPage,200);}
+};
+
+// ===== AP =====
+function renderAP() {
+  const list=store.receives.map(gr=>{const paid=store.payments.filter(p=>p.gr_ref===gr.id).reduce((s,p)=>s+Number(p.amount),0);const bal=Number(gr.amount)-paid;return{...gr,paid,bal,s2:bal<=0?'支払済':paid>0?'一部支払':'未払'};});
+  window._apList=list;
+  const tA=list.reduce((s,r)=>s+Number(r.amount),0),tP=list.reduce((s,r)=>s+r.paid,0),tB=list.reduce((s,r)=>s+r.bal,0);
+  document.getElementById('content').innerHTML=`
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">仕入総額</div><div class="stat-value">¥${fmt(tA)}</div></div>
+      <div class="stat-card"><div class="stat-label">支払済</div><div class="stat-value" style="color:#38a169">¥${fmt(tP)}</div></div>
+      <div class="stat-card"><div class="stat-label">未払残高</div><div class="stat-value" style="color:#e53e3e">¥${fmt(tB)}</div></div>
+      <div class="stat-card"><div class="stat-label">未払件数</div><div class="stat-value">${list.filter(r=>r.bal>0).length}件</div></div>
+    </div>
+    <div class="card"><div class="card-header"><div class="card-title">📋 買掛金一覧（${list.length}件）</div>
+      <button class="btn btn-outline btn-sm" onclick="exportCSV(['仕入番号','仕入先','仕入日','仕入金額','支払済','未払残高','状態'],(window._apList||[]).map(r=>[r.id,r.supplier,r.date,r.amount,r.paid,r.bal,r.s2]),'買掛金一覧')">📥 CSV</button></div>
+    <div class="card-body" style="padding:0">
+      ${list.length===0?'<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">仕入データなし</div></div>':
+      `<div class="table-wrap"><table><thead><tr><th>仕入番号</th><th>仕入先</th><th>仕入日</th><th>仕入金額</th><th>支払済</th><th>未払残高</th><th>状態</th></tr></thead>
+      <tbody>${list.map(r=>`<tr><td style="font-family:monospace;font-size:11px">${r.id}</td><td><strong>${r.supplier}</strong></td><td>${fmtDate(r.date)}</td><td class="text-right">¥${fmt(r.amount)}</td><td class="text-right" style="color:#38a169">¥${fmt(r.paid)}</td><td class="text-right" style="color:${r.bal>0?'#e53e3e':'#38a169'};font-weight:700">¥${fmt(r.bal)}</td><td>${statusBadge(r.s2)}</td></tr>`).join('')}</tbody></table></div>`}
+    </div></div>`;
+}
+
+// ===== ROUTER =====
+function renderPage() {
+  const pages={setup:renderSetup,quotes:renderQuotes,orders:renderOrders,deliveries:renderDeliveries,invoices:renderInvoices,receipts:renderReceipts,ar:renderAR,purchases:renderPurchases,receives:renderReceives,payments:renderPayments,ap:renderAP};
+  if(pages[currentPage])pages[currentPage]();
+}
+
+// ===== INIT =====
+(async function init(){
+  renderSidebar();
+  if(SB_URL&&SB_KEY){
+    const ok=await testConnection();
+    if(ok){
+      document.getElementById('sync-btn').style.display='';
+      await syncAll();
+      navigate('quotes','見積登録','販売管理');
+      return;
+    }
+  }
+  navigate('setup','データベース設定','設定');
+})();
+</script>
+</body>
+</html>
